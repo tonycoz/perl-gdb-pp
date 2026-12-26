@@ -84,8 +84,9 @@ typenames = [
 class SvPrinter(gdb.ValuePrinter):
     "Print SV types"
 
-    def __init__(self, val):
+    def __init__(self, val, is_pointer):
         self._val = val
+        self._is_pointer = is_pointer
 
     def _type(self):
         return self._flags() & SVt_MASK
@@ -169,9 +170,17 @@ class SvPrinter(gdb.ValuePrinter):
         return None
 
 def lookup_perl(val):
-    # gdb.write(f"type <{ str(val.type) }> \n")
-    if str(val.type) == 'SV' or str(val.type == 'AV'):
-        return SvPrinter(val)
+    is_pointer = False
+    type = val.type
+    code = val.type.code
+    if code == gdb.TYPE_CODE_PTR:
+        type = type.target()
+        is_pointer = True
+    type_name = type.name
+    #gdb.write(f"type tag <{ type_name }> \n")
+    svre = re.compile("^(SV|AV|HV|GV)( \\*)?$")
+    if svre.match(str(type)):
+        return SvPrinter(val, is_pointer)
     return None
 
 gdb.pretty_printers.append(lookup_perl)
