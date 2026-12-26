@@ -117,12 +117,17 @@ class SvPrinter(gdb.ValuePrinter):
         else:
             return self.value_sv()
 
+    def _any(self, typename):
+        type = gdb.lookup_type(typename).pointer()
+        return self._val['sv_any'].cast(type);
+
     def _value_iv(self):
-        iv = int(self._val['sv_any'].cast(gdb.lookup_type("XPVIV").pointer())['xiv_u']['xivu_iv'])
-        return iv
+        any = self._any("XPVIV");
+        return f"IV: { int(any['xiv_u']['xivu_iv']) }"
 
     def _value_nv(self):
-        nv = float(self._val['sv_any'].cast(gdb.lookup_type("XPVNV").pointer())['xnv_u']['xnv_nv'])
+        any = self._any("XPVNV");
+        nv = f"NV: { float(any['xnv_u']['xnv_nv']) }"
         return nv
 
     def _value_pv(self):
@@ -134,15 +139,15 @@ class SvPrinter(gdb.ValuePrinter):
         for bit in SVf_VALUE_BITS:
             if (flags & bit) != 0:
                 if bit == SVf_IOK:
-                    item = [ "IV", self._value_iv() ]
+                    item = self._value_iv()
                 elif bit == SVf_NOK:
-                    item = [ "NV", self._value_nv() ]
+                    item = self._value_nv()
                 elif bit == SVf_POK:
-                    item = [ "PV", self._value_pv() ]
+                    item = self._value_pv()
                 else:
                     item = "unknown"
                 vals.append(item)
-        return ", ".join([ f"{x[0]}: {x[1]}" for x in vals]);
+        return ", ".join(vals)
 
     def _string(self):
         type = self._type()
