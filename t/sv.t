@@ -26,6 +26,7 @@ CODE
                    "call get_sv(\"pv\", 0)",
                    "p *\$6",
                    "call get_sv(\"utf8\", 0)",
+                   "call get_sv(\"unknown\", 0)",
                    "q"
                   ]);
  SKIP:
@@ -42,6 +43,7 @@ CODE
     like($out, qr/\$8 = \*\w+\(PV: "Hello" CUR: 5/, "PV ptr Hello");
     like($out, qr/\$9 = \w+\(IV: 113/, "IV 113");
     like($out, qr/\$10 = \*\w+\(PV: "\x{100}"/, "PV ptr utf8");
+    like($out, qr/\$11 = *NullSv/, "NULL SV pointer");
 }
 
 done_testing;

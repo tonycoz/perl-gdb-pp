@@ -199,6 +199,11 @@ class SvPrinter(gdb.ValuePrinter):
     def to_string(self):
         #gdb.write(f"to string { self._val.type }\n");
         pprefix = "*" if self._is_pointer else ""
+        if self._is_pointer:
+            obj = self._val.dereference()
+            address = obj.address;
+            if address == 0:
+                return "NullSv"
         try:
             return f"{pprefix}{self.sv_typename()}({self._string()})"
         except Exception:
