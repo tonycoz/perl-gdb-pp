@@ -15,7 +15,7 @@ CODE
                   [
                    "b Perl_pp_study",
                    "r",
-                   "p &PL_sv_undef",
+                   "p PL_sv_undef",
                    "call get_av(\"av\", 0)",
                    "call get_hv(\"hv\", 0)",
                    "p &PL_sv_zero",
@@ -34,9 +34,9 @@ CODE
     like($out, qr/\$3 = PVHV/, "hash");
     like($out, qr/\$4 = \w+\(IV: 0, NV: 0\.0/, "sv_zero");
     like($out, qr/\$5 = \w+\(IV: 1, NV: 1\.0/, "sv_yes");
-    like($out, qr/\$6 = \w+\(IV: 113/, "113");
-    like($out, qr/\$7 = \w+\(NV: 3\.1415/, "3.1415");
-    like($out, qr/\$8 = \w+\(PV: "Hello" LEN 5\)/, "Hello");
+    like($out, qr/\$6 = \w+\(IV: 113/, "IV 113");
+    like($out, qr/\$7 = \w+\(NV: 3\.1415/, "NV 3.1415");
+    like($out, qr/\$8 = \w+\(PV: "Hello" LEN 5\)/, "PV Hello");
 }
 
 done_testing;

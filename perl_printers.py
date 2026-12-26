@@ -1,6 +1,7 @@
 import gdb.printing
 import sys
 import traceback
+import re
 
 gdb.write("startup\n")
 
@@ -22,6 +23,7 @@ SVt_PVCV = 13
 SVt_PVFM = 14
 SVt_PVIO = 15
 SVt_PVOBJ = 16
+
 SVf_IOK = 0x100
 SVf_NOK = 0x200
 SVf_POK = 0x400
@@ -34,29 +36,27 @@ SVs_VMG = SVp_SCREAM
 SVphv_CLONEABLE = SVp_SCREAM
 SVpgv_GP = SVp_SCREAM
 SVTYPEMASK = 0xff
+SVf_PROTECT = 0x00010000
+SVs_PADTMP = 0x00020000
+SVs_PADSTALE = 0x00040000
+SVs_TEMP = 0x00080000
+SVs_OBJECT = 0x00100000
+SVs_GMG = 0x00200000
+SVs_SMG = 0x00400000
+SVs_RMG = 0x00800000
+SVf_FAKE = 0x01000000
+SVf_OOK = 0x02000000
+SVf_BREAK = 0x04000000
+SVf_READONLY = 0x08000000
+SVf_IsCOW = 0x10000000
+SVf_UTF8 = 0x20000000
+SVppv_STATIC = 0x40000000
+SVf_IVisUV = 0x80000000
+SVprv_WEAKREF = 0x80000000
+
 SVf_OK = (SVf_IOK|SVf_NOK|SVf_POK|SVf_ROK|SVp_IOK|SVp_NOK|SVp_POK|SVpgv_GP)
 
 SVf_VALUE_BITS = [ SVf_IOK, SVf_NOK, SVf_POK ]
-
-# typenames = {
-#     SVt_NULL: "NULL",
-#     SVt_IV: "IV",
-#     SVt_NV: "NV",
-#     SVt_PV: "PV",
-#     SVt_INVLIST: "INVLIST",
-#     SVt_PVIV: "PVIV",
-#     SVt_PVNV: "PVNV",
-#     SVt_PVMG: "PVMG",
-#     SVt_REGEXP: "REGEXP",
-#     SVt_PVGV: "PVGV",
-#     SVt_PVLV: "PVLV",
-#     SVt_PVAV: "PVAV",
-#     SVt_PVHV: "PVHV",
-#     SVt_PVCV: "PVCV",
-#     SVt_PVFM: "PVFM",
-#     SVt_PVIO: "PVIO",
-#     SVt_PVOBJ: "PVOBJ",
-# }
 
 typenames = [
     "NULL",
@@ -78,6 +78,26 @@ typenames = [
     "PVOBJ",
 ]
 
+other_flags = [
+    [ SVp_IOK, "pIOK" ],
+    [ SVp_NOK, "pNOK" ],
+    [ SVp_POK, "pPOK" ],
+    [ SVs_VMG, "VMG" ],
+    [ SVs_PADTMP, "PADTMP" ],
+    [ SVs_PADSTALE, "PADSTALE" ],
+    [ SVs_TEMP, "TEMP" ],
+    [ SVs_OBJECT, "OBJECT" ],
+    [ SVs_GMG, "GMG" ],
+    [ SVs_SMG, "SMG" ],
+    [ SVs_RMG, "RMG" ],
+    [ SVf_OOK, "OOK" ],
+    [ SVf_BREAK, "BREAK" ],
+    [ SVf_READONLY, "READONLY" ],
+    [ SVf_IsCOW, "IsCOW" ],
+    [ SVf_UTF8, "UTF8" ],
+    [ SVf_IVisUV, "IVisUV" ],
+]
+
 #for k,v in typenames.items():
 #    gdb.write(f"{k}:{v}\n")
 
@@ -93,12 +113,10 @@ class SvPrinter(gdb.ValuePrinter):
 
     def sv_typename(self):
         svtype = self._type()
-        #gdb.write(f"type '{ typenames }'\nkey { svtype }\n")
-        # return typenames.get(svtype, f"UNKNOWN{svtype}")
         if svtype < len(typenames):
             return typenames[svtype]
         else:
-            return f"UNKNOWN{svtype}"
+            return f"UNKNOWN-{svtype}"
 
     def _flags(self):
         return self._val['sv_flags']
@@ -148,6 +166,9 @@ class SvPrinter(gdb.ValuePrinter):
                 else:
                     item = "unknown"
                 vals.append(item)
+        for bit in other_flags:
+            if (flags & bit[0]) != 0:
+                vals.append(bit[1])
         return ", ".join(vals)
 
     def _string(self):
