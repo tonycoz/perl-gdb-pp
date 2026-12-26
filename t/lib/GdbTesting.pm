@@ -23,6 +23,7 @@ sub run_gdb($perl_code, $gdb_cmds) {
         print STDERR $out;
         return;
     }
+    utf8::decode($out);
     return $out;
 }
 

@@ -150,7 +150,17 @@ class SvPrinter(gdb.ValuePrinter):
         return nv
 
     def _value_pv(self):
-        return "PV"
+        any = self._any("XPV")
+        fields = any.dereference().type.fields()
+        #for f in fields:
+        #    gdb.write(f"name { f.name }\n")
+        len = int(any['xpv_cur'])
+        enc = "utf-8" if self._flags() & SVf_UTF8 else "iso-8859-1"
+        if len > 20:
+            s = f"{ self._val['sv_u']['svu_pv'].string() }..."
+        else:
+            s = self._val['sv_u']['svu_pv'].string()
+        return f"PV: \"{s}\" CUR: {len} "
 
     def value_sv(self):
         vals = [];
@@ -171,19 +181,26 @@ class SvPrinter(gdb.ValuePrinter):
                 vals.append(bit[1])
         return ", ".join(vals)
 
+    def string_av(self):
+        any = self._any("XPVAV");
+        return f"FILL: { any['xav_fill'] } ALLOC: { any['xav_max'] }"
+
     def _string(self):
         type = self._type()
         if type == SVTYPEMASK:
             return "FREED"
         elif type < SVt_REGEXP:
             return self.simple_sv()
+        elif type == SVt_PVAV:
+            return self.string_av()
         else:
             return "BIGGER"
 
     def to_string(self):
         #gdb.write(f"to string { self._val.type }\n");
+        pprefix = "*" if self._is_pointer else ""
         try:
-            return f"{self.sv_typename()}({self._string()})"
+            return f"{pprefix}{self.sv_typename()}({self._string()})"
         except Exception:
             return traceback.format_exc()
 
