@@ -3,7 +3,7 @@ import sys
 import traceback
 import re
 
-gdb.write("startup\n")
+gdb.write("perl_printers...\n")
 
 SVt_MASK = 0x1f
 SVt_NULL = 0
@@ -127,6 +127,10 @@ class SvPrinter(gdb.ValuePrinter):
     def sv_rok(self):
         return (self._flags() & SVf_ROK) != 0
 
+    def _isGV_with_GP(self):
+        return ((self._type() == SVt_PVGV or self._type() == SVt_PVLV) and
+                (self._flags() & (SVp_POK | SVpgv_GP)) == SVpgv_GP)
+
     # scalar SVs
     def simple_sv(self):
         if not self.sv_ok():
@@ -181,29 +185,18 @@ class SvPrinter(gdb.ValuePrinter):
                 vals.append(bit[1])
         return ", ".join(vals)
 
-    def string_av(self):
-        any = self._any("XPVAV");
-        return f"FILL: { any['xav_fill'] } ALLOC: { any['xav_max'] }"
-
     def _string(self):
         type = self._type()
         if type == SVTYPEMASK:
             return "FREED"
         elif type < SVt_REGEXP:
             return self.simple_sv()
-        elif type == SVt_PVAV:
-            return self.string_av()
         else:
             return "BIGGER"
 
     def to_string(self):
         #gdb.write(f"to string { self._val.type }\n");
         pprefix = "*" if self._is_pointer else ""
-        if self._is_pointer:
-            obj = self._val.dereference()
-            address = obj.address;
-            if address == 0:
-                return "NullSv"
         try:
             return f"{pprefix}{self.sv_typename()}({self._string()})"
         except Exception:
@@ -211,6 +204,41 @@ class SvPrinter(gdb.ValuePrinter):
 
     def display_hint(self):
         return None
+
+class NullSvPrinter(gdb.ValuePrinter):
+    def __init__(self, is_pointer):
+        self._is_pointer = is_pointer
+
+    def to_string(self):
+        if self._is_pointer:
+            return "*NullSv"
+        else:
+            return "NullSv"
+
+class AvPrinter(SvPrinter):
+    "Print AVs"
+    def _string(self):
+        any = self._any("XPVAV");
+        return f"FILL: { any['xav_fill'] } ALLOC: { any['xav_max'] }"
+
+class HvPrinter(SvPrinter):
+    "Print HVs"
+    def _string(self):
+        any = self._any("XPVHV");
+        return f"KEYS: { any['xhv_keys'] } MAX: { any['xhv_max'] }"
+
+class CvPrinter(SvPrinter):
+    "Print CVs"
+    def _string(self):
+        any = self._any("XPVCV");
+        return "WIP: CODE"
+
+class GvPrinter(SvPrinter):
+    "Print GVs"
+    def _string(self):
+        any = self._any("XPVGV");
+        gp = any['sv_u']['svu_gp']
+        return "WIP: GVwithGP"
 
 def lookup_perl(val):
     is_pointer = False
@@ -223,7 +251,21 @@ def lookup_perl(val):
     #gdb.write(f"type tag <{ type_name }> \n")
     svre = re.compile("^(SV|AV|HV|GV)( \\*)?$")
     if svre.match(str(type)):
-        return SvPrinter(val, is_pointer)
+        if is_pointer:
+            obj = val.dereference()
+            address = obj.address;
+            if address == 0:
+                return NullSvPrinter(is_pointer)
+        o = SvPrinter(val, is_pointer)
+        if o._type() == SVt_PVAV:
+            o = AvPrinter(val, is_pointer)
+        elif o._type() == SVt_PVHV:
+            o = HvPrinter(val, is_pointer)
+        elif o._type() == SVt_PVCV:
+            o = CvPrinter(val, is_pointer)
+        elif o._isGV_with_GP():
+            o = GvPrinter(val, is_pointer)
+        return o
     return None
 
 gdb.pretty_printers.append(lookup_perl)

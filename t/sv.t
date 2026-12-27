@@ -24,9 +24,10 @@ CODE
                    "call get_sv(\"iv\", 0)",
                    "call get_sv(\"nv\", 0)",
                    "call get_sv(\"pv\", 0)",
-                   "p *\$6",
+                   'p *$6',
                    "call get_sv(\"utf8\", 0)",
                    "call get_sv(\"unknown\", 0)",
+                   'p/x $11',
                    "q"
                   ]);
  SKIP:
@@ -34,8 +35,8 @@ CODE
     skip "Failed to run", 1
         unless $out;
     like($out, qr/\$1 = NULL\(undef\)/, "simple undef");
-    like($out, qr/\$2 = \*PVAV/, "ptr array");
-    like($out, qr/\$3 = \*PVHV/, "ptr hash");
+    like($out, qr/\$2 = \*PVAV\(FILL: 2/, "ptr array");
+    like($out, qr/\$3 = \*PVHV\(KEYS: 2/, "ptr hash");
     like($out, qr/\$4 = \*\w+\(IV: 0, NV: 0\.0/, "ptr sv_zero");
     like($out, qr/\$5 = \w+\(IV: 1, NV: 1\.0/, "sv_yes");
     like($out, qr/\$6 = \*\w+\(IV: 113/, "IV ptr 113");
@@ -43,7 +44,8 @@ CODE
     like($out, qr/\$8 = \*\w+\(PV: "Hello" CUR: 5/, "PV ptr Hello");
     like($out, qr/\$9 = \w+\(IV: 113/, "IV 113");
     like($out, qr/\$10 = \*\w+\(PV: "\x{100}"/, "PV ptr utf8");
-    like($out, qr/\$11 = *NullSv/, "NULL SV pointer");
+    like($out, qr/\$11 = \*NullSv/, "NULL SV pointer");
+    like($out, qr/\$12 = 0x0/, "p/x NULL SV pointer");
 }
 
 done_testing;
